@@ -660,6 +660,17 @@ linsysfs_cpuxthreadsiblings(PFS_FILL_ARGS)
 	return (0);
 }
 
+/*
+ * Filler function for sys/devices/system/cpu/cpuX/topology/core_siblings 
+ * XXX Assumes single package system.
+ */
+
+static int
+linsysfs_cpuxcoresiblings(PFS_FILL_ARGS)
+{
+	linsysfs_print_cpumask(sb, &all_cpus);
+	return (0);
+}
 static void
 linsysfs_listcpus(struct pfs_node *dir)
 {
@@ -697,6 +708,8 @@ linsysfs_listcpus(struct pfs_node *dir)
 			if (file != NULL) {
 				file->pn_data = (void *)(uintptr_t)i;
 			}
+			pfs_create_file(topo, NULL, "core_siblings",
+			    &linsysfs_cpuxcoresiblings, NULL, NULL, NULL, PFS_RD);
 		}
 		pfs_create_file(cpu, NULL, "online", &linsysfs_cpuxonline, NULL,
 		    NULL, NULL, PFS_RD);

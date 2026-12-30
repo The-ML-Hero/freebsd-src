@@ -619,6 +619,48 @@ linsysfs_cpuxpackageid(PFS_FILL_ARGS)
 }
 
 static void
+linsysfs_print_cpumask(struct sbuf *sb, cpuset_t *mask)
+{
+	uint32_t word;
+	int i, last, ncpus, piece;
+
+	ncpus = mp_maxid + 1;
+	last = howmany(ncpus, 32) - 1;
+	for (piece = last; piece >= 0; piece--) {
+		word = 0;
+		for (i = 0; i < 32; i++)
+			if (CPU_ISSET(piece * 32 + i, mask))
+				word |= 1U << i;
+		if (piece == last)
+			sbuf_printf(sb, "%0*x",
+			    howmany(ncpus - last * 32, 4), word);
+		else
+			sbuf_printf(sb, ",%08x", word);
+	}
+	sbuf_printf(sb, "\n");
+}
+
+/*
+ * Filler function for sys/devices/system/cpu/cpuX/topology/thread_siblings
+ */
+static int
+linsysfs_cpuxthreadsiblings(PFS_FILL_ARGS)
+{
+	struct cpu_group *cg;
+	cpuset_t mask;
+	int cpu;
+
+	cpu = (int)(uintptr_t)pn->pn_data;
+	CPU_SETOF(cpu, &mask);
+	cg = smp_topo_find(cpu_top, cpu);
+	if (cg != NULL && (cg->cg_flags & CG_FLAG_THREAD) != 0)
+		CPU_COPY(&cg->cg_mask, &mask);
+
+	linsysfs_print_cpumask(sb, &mask);
+	return (0);
+}
+
+static void
 linsysfs_listcpus(struct pfs_node *dir)
 {
 	struct pfs_node *cpu, *file, *topo;
@@ -650,6 +692,11 @@ linsysfs_listcpus(struct pfs_node *dir)
 			}
 			pfs_create_file(topo, NULL, "physical_package_id",
 			    &linsysfs_cpuxpackageid, NULL, NULL, NULL, PFS_RD);
+			pfs_create_file(topo, &file, "thread_siblings",
+			    &linsysfs_cpuxthreadsiblings, NULL, NULL, NULL, PFS_RD);
+			if (file != NULL) {
+				file->pn_data = (void *)(uintptr_t)i;
+			}
 		}
 		pfs_create_file(cpu, NULL, "online", &linsysfs_cpuxonline, NULL,
 		    NULL, NULL, PFS_RD);
